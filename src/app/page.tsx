@@ -4,12 +4,17 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatDateJa, formatMonthDay, formatPct } from "@/lib/logic";
 
 export default async function Home() {
-  const round = getOpenRound();
+  const round = await getOpenRound();
   const user = await getCurrentUser();
-  const summary = round ? getRoundSummary(round.id) : null;
-  const myPrediction = round && user ? getPrediction(round.id, user.id) : null;
-  const topUsers = listUsers().slice(0, 3);
+  const summary = round ? await getRoundSummary(round.id) : null;
+  const myPrediction = round && user ? await getPrediction(round.id, user.id) : null;
+  const topUsers = (await listUsers()).slice(0, 3);
   const pairs = listSupportedPairs();
+  const pairItems = await Promise.all(pairs.map(async (p) => {
+    const r = await getRound(`r-2026w-${p.symbol.toLowerCase()}`);
+    const mine = user && r ? await getPrediction(r.id, user.id) : null;
+    return { ...p, roundId: r?.id ?? `r-2026w-${p.symbol.toLowerCase()}`, mine: !!mine, active: round?.pair === p.symbol };
+  }));
 
   return (
     <main>
@@ -153,27 +158,22 @@ export default async function Home() {
             <span className="text-xs font-semibold text-[#7A8699]">ペアを選ぶと予想画面へ移動します</span>
           </div>
           <div className="flex flex-wrap gap-2">
-            {pairs.map((p) => {
-              const r = getRound(`r-2026w-${p.symbol.toLowerCase()}`);
-              const mine = user && r ? getPrediction(r.id, user.id) : null;
-              const active = round?.pair === p.symbol;
-              return (
-                <Link
-                  key={p.symbol}
-                  href={`/rounds/${r?.id ?? `r-2026w-${p.symbol.toLowerCase()}`}`}
-                  className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                    active
-                      ? "border-[#121A2A] bg-[#121A2A] text-white"
-                      : mine
-                        ? "border-[#CFE8D8] bg-[#F3FAF6] text-[#1E7A4C] hover:bg-[#EAF6EF]"
-                        : "border-[#DCE3EC] bg-white text-[#556274] hover:border-[#B9C8DD] hover:text-[#243247]"
-                  }`}
-                >
-                  <span className="font-display">{p.label}</span>
-                  {mine && <span className={`text-[10px] ${active ? "text-[#9BE7B6]" : "text-[#4D9A6A]"}`}>✓ 提出済</span>}
-                </Link>
-              );
-            })}
+            {pairItems.map((p) => (
+              <Link
+                key={p.symbol}
+                href={`/rounds/${p.roundId}`}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  p.active
+                    ? "border-[#121A2A] bg-[#121A2A] text-white"
+                    : p.mine
+                      ? "border-[#CFE8D8] bg-[#F3FAF6] text-[#1E7A4C] hover:bg-[#EAF6EF]"
+                      : "border-[#DCE3EC] bg-white text-[#556274] hover:border-[#B9C8DD] hover:text-[#243247]"
+                }`}
+              >
+                <span className="font-display">{p.label}</span>
+                {p.mine && <span className={`text-[10px] ${p.active ? "text-[#9BE7B6]" : "text-[#4D9A6A]"}`}>✓ 提出済</span>}
+              </Link>
+            ))}
           </div>
         </div>
 

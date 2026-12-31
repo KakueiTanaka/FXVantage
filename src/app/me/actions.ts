@@ -43,11 +43,11 @@ export async function importPredictionsCsvAction(_prev: CsvImportResult, formDat
     if (!Number.isFinite(value)) { errors.push(`${i + 1}行目(${pairRaw}): 数値が不正です`); continue; }
     if (value < -20 || value > 20) { errors.push(`${i + 1}行目(${pairRaw}): 範囲外です（-20〜+20）`); continue; }
 
-    const round = getRoundByPair(pairRaw);
+    const round = await getRoundByPair(pairRaw);
     if (!round) { errors.push(`${i + 1}行目(${pairRaw}): 対応するラウンドが見つかりません`); continue; }
     if (round.status !== "open") { errors.push(`${i + 1}行目(${pairRaw}): 締切済みです`); continue; }
 
-    const result = upsertPrediction(round.id, user.id, Math.round(value * 100) / 100);
+    const result = await upsertPrediction(round.id, user.id, Math.round(value * 100) / 100);
     if (result.created) imported++;
     else skipped++; // already submitted
   }

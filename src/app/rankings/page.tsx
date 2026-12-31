@@ -45,7 +45,8 @@ async function getRankings(): Promise<{ users: RankingUser[]; source: "supabase"
     }
     // fall through to local on error
   }
-  return { source: "local", users: listUsers().map((u) => ({ ...u, isDeveloper: !!u.isDeveloper || devs.has(u.name.toLowerCase()) })) };
+  const local = await listUsers();
+  return { source: "local", users: local.map((u) => ({ ...u, isDeveloper: !!u.isDeveloper || devs.has(u.name.toLowerCase()) })) };
 }
 
 export default async function RankingsPage() {

@@ -10,23 +10,22 @@ export default async function MyPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/me");
 
-  const predictions = listPredictionsByUser(user.id);
-  const settled = predictions.filter((p) => {
-    const r = getRound(p.roundId);
-    return r?.status === "settled" && r.actualRatePct != null;
-  });
-  const openCount = predictions.length - settled.length;
+  const predictions = await listPredictionsByUser(user.id);
+  const rows = await Promise.all(predictions.map(async (p) => {
+    const round = await getRound(p.roundId);
+    return { p, round };
+  }));
+
+  const settled = rows.filter(({ round }) => round?.status === "settled" && round.actualRatePct != null);
+  const openCount = rows.length - settled.length;
   const avgError =
     settled.length > 0
-      ? settled.reduce((sum, p) => {
-          const r = getRound(p.roundId)!;
-          return sum + Math.abs(p.predictedRatePct - (r.actualRatePct as number));
-        }, 0) / settled.length
+      ? settled.reduce((sum, { p, round }) => sum + Math.abs(p.predictedRatePct - (round!.actualRatePct as number)), 0) / settled.length
       : null;
 
   const myHistoryPoints = settled
-    .map((p) => {
-      const r = getRound(p.roundId)!;
+    .map(({ p, round }) => {
+      const r = round!;
       const d = new Date(r.deadline);
       return {
         label: `${r.pair.slice(0, 3)}/${r.pair.slice(3, 6)} ${d.getMonth() + 1}/${d.getDate()}`,
@@ -88,7 +87,7 @@ export default async function MyPage() {
             <div className="mt-4 space-y-3 text-sm">
               <div className="flex items-center justify-between border-b border-[#EEF1F4] pb-3">
                 <span className="text-[#6B7285]">提出済み予想</span>
-                <span className="font-display font-bold text-[#182235]">{predictions.length}件</span>
+                <span className="font-display font-bold text-[#182235]">{rows.length}件</span>
               </div>
               <div className="flex items-center justify-between border-b border-[#EEF1F4] pb-3">
                 <span className="text-[#6B7285]">結果確定</span>
@@ -115,23 +114,21 @@ export default async function MyPage() {
                 <p className="mt-1 text-sm text-[#6B7285]">提出済みの予想を一覧で確認できます。</p>
               </div>
               <div className="flex gap-2 text-xs">
-                <span className="rounded-full bg-[#F4F6F8] px-3 py-1.5 font-bold text-[#667085]">全 {predictions.length}</span>
+                <span className="rounded-full bg-[#F4F6F8] px-3 py-1.5 font-bold text-[#667085]">全 {rows.length}</span>
                 <span className="rounded-full bg-[#ECF8F1] px-3 py-1.5 font-bold text-[#1E7A4C]">受付中 {openCount}</span>
               </div>
             </div>
           </div>
 
-          {predictions.length === 0 ? (
+          {rows.length === 0 ? (
             <div className="p-8 text-sm text-[#7A8699]">
               まだ予想がありません。{" "}
               <Link href="/#round" className="font-bold text-[#2E6B9E] hover:underline">ラウンドへ</Link>
             </div>
           ) : (
             <>
-              {/* Mobile/compact cards */}
               <div className="divide-y divide-[#EDF0F4] md:hidden">
-                {predictions.map((p) => {
-                  const round = getRound(p.roundId);
+                {rows.map(({ p, round }) => {
                   const settledRound = round?.status === "settled" && round.actualRatePct != null;
                   const diff = settledRound ? p.predictedRatePct - (round!.actualRatePct as number) : null;
                   return (
@@ -168,7 +165,6 @@ export default async function MyPage() {
                 })}
               </div>
 
-              {/* Desktop table */}
               <div className="hidden overflow-x-auto md:block">
                 <table className="min-w-full text-sm">
                   <thead className="bg-[#FAFBFC] text-left text-[11px] font-extrabold tracking-wide text-[#7A8699]">
@@ -182,8 +178,7 @@ export default async function MyPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {predictions.map((p) => {
-                      const round = getRound(p.roundId);
+                    {rows.map(({ p, round }) => {
                       const settledRound = round?.status === "settled" && round.actualRatePct != null;
                       const diff = settledRound ? p.predictedRatePct - (round!.actualRatePct as number) : null;
                       return (

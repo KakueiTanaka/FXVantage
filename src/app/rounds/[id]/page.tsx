@@ -15,41 +15,54 @@ function fmtDeadline(iso: string) {
 
 export default async function RoundPage({ params }: Props) {
   const { id } = await params;
-  const round = getRound(id);
+  const round = await getRound(id);
   if (!round) notFound();
 
   const user = await getCurrentUser();
-  const myPrediction = user ? getPrediction(round.id, user.id) : null;
-  const summary = getRoundSummary(round.id);
-  const usersById = getUsersById();
-  const predictions = listPredictions(round.id);
+  const myPrediction = user ? await getPrediction(round.id, user.id) : null;
+  const summary = await getRoundSummary(round.id);
+  const usersById = await getUsersById();
+  const predictions = await listPredictions(round.id);
   const canSeeAll = !!myPrediction || round.status === "settled";
   const pairs = listSupportedPairs();
 
-  const pairRounds = listRoundsByPair(round.pair);
-  const usersMap = getUsersById();
-  const historyPoints = pairRounds
-    .filter((r) => r.status === "settled" || r.actualRatePct != null)
-    .map((r) => {
-      const preds = listPredictions(r.id);
-      const s = calcSummary(preds, usersMap);
-      const mine = user ? getPrediction(r.id, user.id) : null;
-      const d = new Date(r.deadline);
-      return {
-        label: `${d.getMonth() + 1}/${d.getDate()}`,
-        actual: r.actualRatePct,
-        avg: s.simpleAvg,
-        weightedAvg: s.weightedAvg,
-        mine: mine?.predictedRatePct ?? null,
-      };
-    });
-
-  // ranking for table
   const rankedUsers = [...usersById.values()].sort((a, b) => b.rating - a.rating);
   const rankMap = new Map(rankedUsers.map((u, i) => [u.id, i + 1]));
-
   const myRank = user ? rankMap.get(user.id) : null;
-  const topUsers = listUsers().slice(0, 5);
+  const topUsers = (await listUsers()).slice(0, 5);
+
+  const pairRounds = await listRoundsByPair(round.pair);
+  const historyPoints = (await Promise.all(
+    pairRounds
+      .filter((r) => r.status === "settled" || r.actualRatePct != null)
+      .map(async (r) => {
+        const preds = await listPredictions(r.id);
+        const s = calcSummary(preds, usersById);
+        const mine = user ? await getPrediction(r.id, user.id) : null;
+        const d = new Date(r.deadline);
+        return {
+          label: `${d.getMonth() + 1}/${d.getDate()}`,
+          actual: r.actualRatePct,
+          avg: s.simpleAvg,
+          weightedAvg: s.weightedAvg,
+          mine: mine?.predictedRatePct ?? null,
+        };
+      })
+  ));
+
+  const pairItems = await Promise.all(pairs.map(async (p) => {
+    const r = await getRound(`r-2026w-${p.symbol.toLowerCase()}`);
+    const mine = user && r ? await getPrediction(r.id, user.id) : null;
+    return { ...p, roundId: r?.id ?? `r-2026w-${p.symbol.toLowerCase()}`, mine: !!mine, active: p.symbol === round.pair };
+  }));
+
+  const base = new Date(round.baseDate);
+  const day = base.getDay() === 0 ? 7 : base.getDay();
+  const weekStart = new Date(base); weekStart.setDate(base.getDate() - (day - 1));
+  const weekEnd = new Date(weekStart); weekEnd.setDate(weekStart.getDate() + 6);
+  const yearStart = new Date(base.getFullYear(), 0, 1);
+  const roundNo = Math.floor((base.getTime() - yearStart.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1;
+  const fmt = (x: Date) => `${x.getMonth() + 1}月${x.getDate()}日`;
 
   return (
     <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
@@ -60,16 +73,7 @@ export default async function RoundPage({ params }: Props) {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="mb-2 text-xs font-extrabold tracking-[0.1em] text-[#5B7BA6]">
-            {(() => {
-              const base = new Date(round.baseDate);
-              const day = base.getDay() === 0 ? 7 : base.getDay(); // Mon=1..Sun=7
-              const start = new Date(base); start.setDate(base.getDate() - (day - 1));
-              const end = new Date(start); end.setDate(start.getDate() + 6);
-              const yearStart = new Date(base.getFullYear(), 0, 1);
-              const n = Math.floor((base.getTime() - yearStart.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1;
-              const fmt = (x: Date) => `${x.getMonth() + 1}月${x.getDate()}日`;
-              return `ROUND ${n}（${fmt(start)} 〜 ${fmt(end)}）`;
-            })()}
+            {`ROUND ${roundNo}（${fmt(weekStart)} 〜 ${fmt(weekEnd)}）`}
           </div>
           <h1 className="font-display text-[34px] font-extrabold tracking-tight text-[#121A2A] sm:text-[42px]">{round.pairLabel}</h1>
           <p className="mt-2 text-sm text-[#6B7285]">
@@ -101,27 +105,22 @@ export default async function RoundPage({ params }: Props) {
           <div className="text-xs font-semibold text-[#7A8699]">選択中: <span className="font-display font-extrabold text-[#182235]">{round.pairLabel}</span></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {pairs.map((p) => {
-            const r = getRound(`r-2026w-${p.symbol.toLowerCase()}`);
-            const mine = user && r ? getPrediction(r.id, user.id) : null;
-            const active = p.symbol === round.pair;
-            return (
-              <Link
-                key={p.symbol}
-                href={`/rounds/${r?.id ?? `r-2026w-${p.symbol.toLowerCase()}`}`}
-                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                  active
-                    ? "border-[#121A2A] bg-[#121A2A] text-white"
-                    : mine
-                      ? "border-[#CFE8D8] bg-[#F3FAF6] text-[#1E7A4C] hover:bg-[#EAF6EF]"
-                      : "border-[#DCE3EC] bg-white text-[#556274] hover:border-[#B9C8DD] hover:text-[#243247]"
-                }`}
-              >
-                <span className="font-display">{p.label}</span>
-                {mine && <span className={`text-[10px] ${active ? "text-[#9BE7B6]" : "text-[#4D9A6A]"}`}>✓</span>}
-              </Link>
-            );
-          })}
+          {pairItems.map((p) => (
+            <Link
+              key={p.symbol}
+              href={`/rounds/${p.roundId}`}
+              className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                p.active
+                  ? "border-[#121A2A] bg-[#121A2A] text-white"
+                  : p.mine
+                    ? "border-[#CFE8D8] bg-[#F3FAF6] text-[#1E7A4C] hover:bg-[#EAF6EF]"
+                    : "border-[#DCE3EC] bg-white text-[#556274] hover:border-[#B9C8DD] hover:text-[#243247]"
+              }`}
+            >
+              <span className="font-display">{p.label}</span>
+              {p.mine && <span className={`text-[10px] ${p.active ? "text-[#9BE7B6]" : "text-[#4D9A6A]"}`}>✓</span>}
+            </Link>
+          ))}
         </div>
       </div>
 
@@ -138,7 +137,6 @@ export default async function RoundPage({ params }: Props) {
       )}
 
       <div className="grid gap-5 lg:grid-cols-[1.15fr_.85fr]">
-        {/* Left */}
         <div className="space-y-5">
           <div className="panel p-6 sm:p-7">
             <div className="mb-5 flex items-start justify-between gap-4">
@@ -167,11 +165,10 @@ export default async function RoundPage({ params }: Props) {
             )}
           </div>
 
-          {/* Consensus */}
           <div className="panel p-6 sm:p-7">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-extrabold text-[#182235]">コンセンサス</h2>
+                <h2 className="text-lg font-extrabold text-[#182235]">集計</h2>
                 <p className="mt-1 text-sm text-[#6B7285]">
                   {canSeeAll ? `${summary.count}件の予想を集計` : "予想を提出すると集計と全員の予想が見られます。"}
                 </p>
@@ -182,8 +179,8 @@ export default async function RoundPage({ params }: Props) {
             {!canSeeAll ? (
               <div className="rounded-2xl border border-dashed border-[#D7DFE9] bg-[#FAFBFC] p-8 text-center">
                 <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-[#F2F5F9] text-xl">🔒</div>
-                <p className="text-sm font-bold text-[#243247]">提出後にアンロック</p>
-                <p className="mt-2 text-xs leading-6 text-[#7A8699]">先に自分の予想を入力すると、みんなの予想・加重平均・分布が表示されます。</p>
+                <p className="text-sm font-bold text-[#243247]">提出後に表示されます</p>
+                <p className="mt-2 text-xs leading-6 text-[#7A8699]">先に自分の予想を入力すると、みんなの予想・集計・分布が表示されます。</p>
               </div>
             ) : (
               <>
@@ -191,7 +188,7 @@ export default async function RoundPage({ params }: Props) {
                   <div className="metric-card featured">
                     <div className="mb-2 text-[11px] font-bold text-[#6F7C90]">レーティング加重平均</div>
                     <div className="font-display text-[28px] font-extrabold tracking-tight text-[#179456]">{formatPct(summary.weightedAvg)}</div>
-                    <div className="mt-2 text-[11px] text-[#8693A5]">実績者の予想を重視</div>
+                    <div className="mt-2 text-[11px] text-[#8693A5]">実績を反映した集計</div>
                   </div>
                   <div className="metric-card">
                     <div className="mb-2 text-[11px] font-bold text-[#6F7C90]">単純平均</div>
@@ -206,7 +203,7 @@ export default async function RoundPage({ params }: Props) {
                   <div className="metric-card">
                     <div className="mb-2 text-[11px] font-bold text-[#6F7C90]">上位20%平均</div>
                     <div className="font-display text-[28px] font-extrabold tracking-tight text-[#243247]">{formatPct(summary.top20Avg)}</div>
-                    <div className="mt-2 text-[11px] text-[#8693A5]">アクティブ上位層</div>
+                    <div className="mt-2 text-[11px] text-[#8693A5]">実績上位の平均</div>
                   </div>
                 </div>
 
@@ -224,15 +221,11 @@ export default async function RoundPage({ params }: Props) {
                     <div className="bg-[#D7DDE5]" style={{ width: `${summary.flatPct}%` }} />
                     <div className="bg-[#59C98A]" style={{ width: `${summary.bullPct}%` }} />
                   </div>
-                  <div className="mt-2 flex justify-between font-display text-[11px] text-[#8A96A8]">
-                    <span>-2.0%</span><span>0%</span><span>+2.0%</span>
-                  </div>
                 </div>
               </>
             )}
           </div>
 
-          {/* Predictions table */}
           <div className="panel overflow-hidden" id="predictions">
             <div className="border-b border-[#EDF0F4] p-6 sm:p-7">
               <h2 className="text-lg font-extrabold text-[#182235]">みんなの予想</h2>
@@ -241,7 +234,7 @@ export default async function RoundPage({ params }: Props) {
               </p>
             </div>
             {!canSeeAll ? (
-              <div className="p-8 text-center text-sm text-[#7A8699]">🔒 予想提出後にアンロック</div>
+              <div className="p-8 text-center text-sm text-[#7A8699]">🔒 予想提出後に表示されます</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="min-w-full text-sm">
@@ -290,7 +283,6 @@ export default async function RoundPage({ params }: Props) {
           <PairHistoryChart points={historyPoints} pairLabel={round.pairLabel} />
         </div>
 
-        {/* Right */}
         <div className="space-y-5">
           <div className="panel p-6">
             <h3 className="text-base font-extrabold text-[#182235]">あなたのポジション</h3>
@@ -347,7 +339,7 @@ export default async function RoundPage({ params }: Props) {
                   <div className="flex min-w-0 items-center gap-3">
                     <div className={`w-5 font-display text-sm font-extrabold ${i === 0 ? "text-[#D89B2B]" : "text-[#9AA4B2]"}`}>{i + 1}</div>
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-bold text-[#243247]">{u.name}{user?.id === u.id ? "（あなた）" : ""}</div>
+                      <div className="truncate text-sm font-bold text-[#243247]">{u.name}{user?.id === u.id ? "（あなた）" : ""}{u.isDeveloper ? " [DEV]" : ""}</div>
                       <div className="text-[11px] text-[#8A96A8]">参加 {u.participationCount}回</div>
                     </div>
                   </div>
