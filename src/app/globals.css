@@ -1,26 +1,67 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #f6f7f9;
+  --ink: #121826;
+  --muted: #6b7285;
+  --line: #e7e9ee;
+  --dark: #0c1220;
+  --dark2: #121b2e;
+  --accent: #7cff9b;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --font-sans: var(--font-noto);
+  --font-display: var(--font-manrope);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-noto), sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
+
+.font-display { font-family: var(--font-manrope), sans-serif; }
+
+.hero-bg {
+  background:
+    radial-gradient(ellipse 55% 70% at 75% 30%, rgba(91,140,255,.28), transparent 60%),
+    radial-gradient(ellipse 35% 50% at 20% 80%, rgba(124,255,155,.12), transparent 60%),
+    linear-gradient(180deg, #0C1220 0%, #111A2C 100%);
+}
+.grid-bg {
+  background-image:
+    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 70% 80% at 50% 30%, black 30%, transparent 100%);
+}
+.glass {
+  background: rgba(24,36,58,0.72);
+  border: 1px solid rgba(255,255,255,0.1);
+  backdrop-filter: blur(16px);
+}
+.panel {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 12px 32px rgba(16,24,40,.08);
+}
+.metric-card {
+  padding: 18px;
+  border-radius: 16px;
+  background: #F8FAFC;
+  border: 1px solid #EAEDEF;
+}
+.metric-card.featured {
+  background: linear-gradient(180deg, #F2FAF5 0%, #F7FCF9 100%);
+  border-color: #D5EBDD;
+}
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; }
