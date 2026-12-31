@@ -78,6 +78,18 @@ create table if not exists public.job_runs (
   finished_at timestamptz
 );
 
+create table if not exists public.round_results (
+  round_key text primary key,
+  pair text not null,
+  base_date date not null,
+  target_date date not null,
+  base_close numeric(12,5),
+  target_close numeric(12,5),
+  actual_rate_pct numeric(8,4),
+  settled_at timestamptz not null default now(),
+  source text not null default 'dukascopy'
+);
+
 -- Seed instrument
 insert into public.instruments (symbol, name)
 values ('USDJPY', 'USD / JPY')
@@ -89,6 +101,8 @@ alter table public.rounds enable row level security;
 alter table public.predictions enable row level security;
 alter table public.prediction_scores enable row level security;
 alter table public.instruments enable row level security;
+alter table public.round_results enable row level security;
+alter table public.job_runs enable row level security;
 
 -- profiles
 drop policy if exists "profiles_select_all" on public.profiles;
@@ -105,6 +119,9 @@ drop policy if exists "rounds_select_all" on public.rounds;
 create policy "rounds_select_all" on public.rounds for select using (true);
 drop policy if exists "scores_select_all" on public.prediction_scores;
 create policy "scores_select_all" on public.prediction_scores for select using (true);
+
+drop policy if exists "round_results_select_all" on public.round_results;
+create policy "round_results_select_all" on public.round_results for select using (true);
 
 -- predictions: insert own only, no update/delete by client
 create or replace function public.has_submitted(round_key_text text)

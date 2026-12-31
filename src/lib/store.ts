@@ -128,6 +128,36 @@ function rowToPrediction(r: any): Prediction {
   };
 }
 
+type RoundResultRow = {
+  round_key: string;
+  base_close: number | null;
+  target_close: number | null;
+  actual_rate_pct: number | null;
+};
+
+async function getRoundResultsMap(): Promise<Map<string, RoundResultRow>> {
+  if (hasSupabaseAdmin()) {
+    const supabase = getSupabaseAdmin();
+    const { data } = await supabase.from("round_results").select("round_key, base_close, target_close, actual_rate_pct");
+    if (data) return new Map(data.map((r: any) => [String(r.round_key), r as RoundResultRow]));
+  }
+  const g = globalThis as unknown as { __fxRoundResults?: Map<string, RoundResultRow> };
+  if (!g.__fxRoundResults) g.__fxRoundResults = new Map();
+  return g.__fxRoundResults;
+}
+
+function mergeRoundResult(round: Round, result?: RoundResultRow): Round {
+  if (!result) return round;
+  const actual = result.actual_rate_pct == null ? null : Number(result.actual_rate_pct);
+  return {
+    ...round,
+    basePrice: result.base_close == null ? round.basePrice : Number(result.base_close),
+    targetPrice: result.target_close == null ? round.targetPrice : Number(result.target_close),
+    actualRatePct: actual,
+    status: actual == null ? round.status : "settled",
+  };
+}
+
 async function ensureRoundsInDb() {
   if (!hasSupabaseAdmin()) return;
   const supabase = getSupabaseAdmin();
@@ -151,10 +181,15 @@ async function ensureRoundsInDb() {
 
 // ---------- ROUNDS (local definition, week-based) ----------
 export async function listRounds(): Promise<Round[]> {
-  return [...getDB().rounds].sort((a, b) => (a.deadline < b.deadline ? 1 : -1));
+  const results = await getRoundResultsMap();
+  return [...getDB().rounds]
+    .map((r) => mergeRoundResult(r, results.get(r.id)))
+    .sort((a, b) => (a.deadline < b.deadline ? 1 : -1));
 }
 export async function getRound(id: string): Promise<Round | undefined> {
-  return getDB().rounds.find((r) => r.id === id);
+  const results = await getRoundResultsMap();
+  const r = getDB().rounds.find((x) => x.id === id);
+  return r ? mergeRoundResult(r, results.get(r.id)) : undefined;
 }
 export async function getOpenRound(): Promise<Round | undefined> {
   const rounds = await listRounds();
@@ -162,12 +197,13 @@ export async function getOpenRound(): Promise<Round | undefined> {
 }
 export async function getRoundByPair(symbol: string): Promise<Round | undefined> {
   const s = symbol.toUpperCase();
-  const db = getDB();
-  return db.rounds.find((r) => r.pair.toUpperCase() === s && r.status === "open") ?? db.rounds.find((r) => r.pair.toUpperCase() === s);
+  const rounds = await listRounds();
+  return rounds.find((r) => r.pair.toUpperCase() === s && r.status === "open") ?? rounds.find((r) => r.pair.toUpperCase() === s);
 }
 export async function listRoundsByPair(symbol: string): Promise<Round[]> {
   const s = symbol.toUpperCase();
-  return getDB().rounds.filter((r) => r.pair.toUpperCase() === s).sort((a, b) => (a.deadline < b.deadline ? -1 : 1));
+  const rounds = await listRounds();
+  return rounds.filter((r) => r.pair.toUpperCase() === s).sort((a, b) => (a.deadline < b.deadline ? -1 : 1));
 }
 
 // ---------- USERS ----------
@@ -357,5 +393,77 @@ export async function getUsersById(): Promise<Map<string, User>> {
 export async function getRoundSummary(roundId: string): Promise<RoundSummary> {
   const predictions = await listPredictions(roundId);
   return calcSummary(predictions, await getUsersById());
+}
+
+export async function saveRoundResult(input: {
+  roundKey: string;
+  pair: string;
+  baseDate: string;
+  targetDate: string;
+  baseClose: number;
+  targetClose: number;
+  actualRatePct: number;
+}) {
+  if (hasSupabaseAdmin()) {
+    const supabase = getSupabaseAdmin();
+    await supabase.from("round_results").upsert({
+      round_key: input.roundKey,
+      pair: input.pair,
+      base_date: input.baseDate,
+      target_date: input.targetDate,
+      base_close: input.baseClose,
+      target_close: input.targetClose,
+      actual_rate_pct: input.actualRatePct,
+      settled_at: new Date().toISOString(),
+      source: "dukascopy",
+    }, { onConflict: "round_key" });
+    return;
+  }
+  const g = globalThis as unknown as { __fxRoundResults?: Map<string, RoundResultRow> };
+  if (!g.__fxRoundResults) g.__fxRoundResults = new Map();
+  g.__fxRoundResults.set(input.roundKey, {
+    round_key: input.roundKey,
+    base_close: input.baseClose,
+    target_close: input.targetClose,
+    actual_rate_pct: input.actualRatePct,
+  });
+}
+
+export async function recordJobRun(jobName: string, status: "running" | "success" | "failed", detail?: unknown) {
+  if (!hasSupabaseAdmin()) return;
+  const supabase = getSupabaseAdmin();
+  await supabase.from("job_runs").insert({
+    job_name: jobName,
+    status,
+    detail: detail ?? null,
+    finished_at: new Date().toISOString(),
+  });
+}
+
+export async function recomputeUserStats(userId: string) {
+  if (!hasSupabaseAdmin()) return;
+  const supabase = getSupabaseAdmin();
+  const preds = await listPredictionsByUser(userId);
+  let settledCount = 0;
+  let absErrSum = 0;
+  let dirHits = 0;
+  for (const p of preds) {
+    const round = await getRound(p.roundId);
+    if (!round || round.actualRatePct == null) continue;
+    settledCount += 1;
+    absErrSum += Math.abs(p.predictedRatePct - round.actualRatePct);
+    const dirOk = (p.predictedRatePct === 0 && round.actualRatePct === 0) || (p.predictedRatePct * round.actualRatePct > 0);
+    if (dirOk) dirHits += 1;
+  }
+  if (settledCount === 0) return;
+  const avgAbsError = absErrSum / settledCount;
+  const directionHitRate = dirHits / settledCount;
+  // simple rating: 1500 baseline minus avg error penalty plus direction bonus
+  const rating = Math.round(1500 + (directionHitRate - 0.5) * 400 - Math.min(avgAbsError, 5) * 40);
+  await supabase.from("profiles").update({
+    avg_abs_error: avgAbsError,
+    direction_hit_rate: directionHitRate,
+    rating,
+  }).eq("id", userId);
 }
 
