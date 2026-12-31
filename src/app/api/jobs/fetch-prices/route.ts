@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { fetchDukascopyDailyClose, calcRatePct } from "@/lib/prices/dukascopy";
 
 /**
- * 価格取得ジョブ（cron用）。
- * - GitHub Actions / Vercel Cron などから呼び出す想定
+ * 価格取得ジョブ（Cron用）
+ * - GitHub Actions / Vercel Cron などから呼び出す
  * - Authorization: Bearer <CRON_SECRET> で保護
  *
  * 例:
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
       {
         ok: false,
         error: "price_fetch_failed",
-        detail: "Dukascopyから価格を取得できませんでした。時間をおいて再試行してください。",
+        detail: "価格データを取得できませんでした。PRICE_DATA_URL（許諾済みデータソース）を設定するか、時間をおいて再試行してください。",
         pair,
         basePrice,
         targetPrice,
@@ -45,13 +45,12 @@ export async function GET(request: Request) {
 
   const actualRatePct = calcRatePct(basePrice.close, targetPrice.close);
 
-  // TODO: DB接続後に rounds テーブルへ保存・確定処理を行う
   return NextResponse.json({
     ok: true,
     pair,
     base: { date: basePrice.time, close: basePrice.close },
     target: { date: targetPrice.time, close: targetPrice.close },
     actualRatePct,
-    source: "dukascopy",
+    source: basePrice.source,
   });
 }

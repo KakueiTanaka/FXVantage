@@ -1,12 +1,13 @@
 /**
- * Dukascopy price fetcher (server-side only).
+ * Price fetcher (server-side only).
  *
- * 目的: ラウンド確定用の「終値（close）」を取得する。
+ * 目的: ラウンド確定用の終値(close)を取得する。
  *
- * 注意:
- * - APIキーはコードに書かない。必要になった場合は環境変数から読む。
- * - Dukascopyの公開データ取得はレート制限/ブロックされる場合があるため、
- *   本番では取得失敗時の再試行・手動確定フローを用意する。
+ * 方針:
+ * - データソースの利用規約に従うこと（公開無断スクレイピング前提にしない）
+ * - 既定では外部公開エンドポイントへ自動アクセスしない
+ * - 本番は PRICE_DATA_URL で許諾済み/契約済みデータソース（または自前API）を指定する
+ * - APIキーはコードに書かず環境変数から読む
  */
 
 const DUKASCOPY_PAIR_MAP: Record<string, string> = {
@@ -43,7 +44,7 @@ export type PricePoint = {
   pair: string; // e.g. USDJPY
   time: string; // ISO
   close: number;
-  source: "dukascopy";
+  source: "dukascopy" | "custom";
 };
 
 function toDukascopyInstrument(pair: string) {
@@ -52,19 +53,19 @@ function toDukascopyInstrument(pair: string) {
 }
 
 /**
- * Dukascopyの公開chartエンドポイントから日足closeを取得（APIキー不要）。
- * 取得できない場合はnullを返す（呼び出し側で再試行/フォールバック）。
+ * 終値(close)を取得する。
+ * - 推奨: PRICE_DATA_URL（自前/契約済みプロバイダ）を使用
+ * - オプトイン: PRICE_PROVIDER=dukascopy_public を明示した場合のみDukascopy公開endpointを試す
+ *   （利用前にDukascopyの利用条件・許諾を確認すること）
  */
 export async function fetchDukascopyDailyClose(pair: string, asOf: Date): Promise<PricePoint | null> {
   const instrument = toDukascopyInstrument(pair);
   const end = asOf.getTime();
   const start = end - 14 * 24 * 60 * 60 * 1000;
 
-  // 任意: 自前プロキシ/別データソースに切り替え可能（キーはenvで管理）
-  const base = process.env.DUKASCOPY_DATA_URL;
-  const apiKey = process.env.DUKASCOPY_API_KEY; // 通常は不要。必要な場合のみ設定。
-
-  // 1) カスタム（自前）エンドポイントが設定されている場合
+  // 1) 推奨: 自前/契約済みデータソース
+  const base = process.env.PRICE_DATA_URL || process.env.DUKASCOPY_DATA_URL;
+  const apiKey = process.env.PRICE_DATA_API_KEY || process.env.DUKASCOPY_API_KEY;
   if (base) {
     const url = `${base}?pair=${encodeURIComponent(pair)}&asOf=${encodeURIComponent(asOf.toISOString())}`;
     const res = await fetch(url, {
@@ -74,11 +75,19 @@ export async function fetchDukascopyDailyClose(pair: string, asOf: Date): Promis
     if (!res.ok) return null;
     const json = (await res.json()) as { close?: number; time?: string };
     if (typeof json.close !== "number") return null;
-    return { pair: pair.replace("/", "").toUpperCase(), time: json.time ?? asOf.toISOString(), close: json.close, source: "dukascopy" };
+    return {
+      pair: pair.replace("/", "").toUpperCase(),
+      time: json.time ?? asOf.toISOString(),
+      close: json.close,
+      source: "custom",
+    };
   }
 
-  // 2) Dukascopy公開エンドポイント（ベストエフォート・APIキー不要）
-  //    低頻度（1日数回）での利用を想定。失敗時はnull。
+  // 2) 明示オプトイン時のみ（規約確認・許諾前提）
+  if (process.env.PRICE_PROVIDER !== "dukascopy_public") {
+    return null;
+  }
+
   const url =
     `https://freeserv.dukascopy.com/2.0/index.php?path=chart/json3` +
     `&instrument=${encodeURIComponent(instrument)}` +
@@ -87,24 +96,20 @@ export async function fetchDukascopyDailyClose(pair: string, asOf: Date): Promis
   try {
     const res = await fetch(url, {
       headers: {
-        "User-Agent": "fx-arena/0.1 (price-settlement-job)",
+        "User-Agent": "fx-vantage/0.1 (settlement-job; explicit-opt-in)",
         Accept: "application/json,text/plain,*/*",
       },
       cache: "no-store",
     });
     if (!res.ok) return null;
     const text = await res.text();
-    // 期待形式: [[timestamp, open, close, low, high, volume], ...] など
     const data = JSON.parse(text) as unknown;
     if (!Array.isArray(data) || data.length === 0) return null;
-
-    // 最後の確定っぽいローを採用
     const last = data[data.length - 1] as unknown;
     if (!Array.isArray(last) || last.length < 3) return null;
     const ts = Number(last[0]);
-    const close = Number(last[2]); // [ts, open, close, low, high, ...] 想定
+    const close = Number(last[2]); // [ts, open, close, low, high, ...]
     if (!Number.isFinite(ts) || !Number.isFinite(close)) return null;
-
     return {
       pair: pair.replace("/", "").toUpperCase(),
       time: new Date(ts).toISOString(),
