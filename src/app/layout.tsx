@@ -35,7 +35,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div>© FX Vantage</div>
             <div className="flex gap-4">
               <Link href="/rules" className="hover:text-[#344054]">ルール</Link>
-              <span>利用規約</span>
+              <Link href="/terms" className="hover:text-[#344054]">利用規約</Link>
+              <Link href="/privacy" className="hover:text-[#344054]">プライバシー</Link>
             </div>
           </div>
         </footer>
