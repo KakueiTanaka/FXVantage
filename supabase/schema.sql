@@ -73,3 +73,49 @@ create index if not exists idx_scores_user on public.prediction_scores(user_id);
 insert into public.instruments (symbol, name)
 values ('USDJPY', 'USD / JPY')
 on conflict (symbol) do nothing;
+
+-- RLS (defense in depth; server uses service role for controlled writes)
+alter table public.profiles enable row level security;
+alter table public.rounds enable row level security;
+alter table public.predictions enable row level security;
+alter table public.prediction_scores enable row level security;
+alter table public.instruments enable row level security;
+
+-- profiles
+drop policy if exists "profiles_select_all" on public.profiles;
+create policy "profiles_select_all" on public.profiles for select using (true);
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own" on public.profiles for insert with check (auth.uid() = id);
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
+
+-- instruments/rounds/scores: readable
+drop policy if exists "instruments_select_all" on public.instruments;
+create policy "instruments_select_all" on public.instruments for select using (true);
+drop policy if exists "rounds_select_all" on public.rounds;
+create policy "rounds_select_all" on public.rounds for select using (true);
+drop policy if exists "scores_select_all" on public.prediction_scores;
+create policy "scores_select_all" on public.prediction_scores for select using (true);
+
+-- predictions: insert own only, no update/delete by client
+create or replace function public.has_submitted(round_key_text text)
+returns boolean
+language sql
+security definer
+stable
+as $$
+  select exists(
+    select 1 from public.predictions p
+    where p.round_key = round_key_text and p.user_id = auth.uid()
+  );
+$$;
+
+drop policy if exists "predictions_select_auth" on public.predictions;
+drop policy if exists "predictions_select_after_submit" on public.predictions;
+create policy "predictions_select_after_submit" on public.predictions
+for select using (public.has_submitted(round_key));
+
+drop policy if exists "predictions_insert_own" on public.predictions;
+create policy "predictions_insert_own" on public.predictions
+for insert with check (auth.uid() = user_id);
+-- no update/delete policies => blocked for anon/authenticated clients
