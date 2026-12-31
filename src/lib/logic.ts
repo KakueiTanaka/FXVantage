@@ -18,6 +18,18 @@ export function formatPct(n: number | null | undefined, digits = 2) {
   return `${sign}${n.toFixed(digits)}%`;
 }
 
+export function formatDateJa(isoDate: string) {
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+export function formatMonthDay(isoDate: string) {
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
 export function median(values: number[]) {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);

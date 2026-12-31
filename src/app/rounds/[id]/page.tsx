@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getPrediction, getRound, getRoundSummary, getUsersById, listPredictions, listRoundsByPair, listSupportedPairs, listUsers } from "@/lib/store";
-import { calcSummary, formatPct } from "@/lib/logic";
+import { calcSummary, formatDateJa, formatMonthDay, formatPct } from "@/lib/logic";
 import { PredictionForm } from "@/components/PredictionForm";
 import { PairHistoryChart } from "@/components/PairHistoryChart";
 
@@ -59,9 +59,22 @@ export default async function RoundPage({ params }: Props) {
 
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="mb-2 text-xs font-extrabold tracking-[0.1em] text-[#5B7BA6]">ROUND</div>
+          <div className="mb-2 text-xs font-extrabold tracking-[0.1em] text-[#5B7BA6]">
+            {(() => {
+              const base = new Date(round.baseDate);
+              const day = base.getDay() === 0 ? 7 : base.getDay(); // Mon=1..Sun=7
+              const start = new Date(base); start.setDate(base.getDate() - (day - 1));
+              const end = new Date(start); end.setDate(start.getDate() + 6);
+              const yearStart = new Date(base.getFullYear(), 0, 1);
+              const n = Math.floor((base.getTime() - yearStart.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1;
+              const fmt = (x: Date) => `${x.getMonth() + 1}月${x.getDate()}日`;
+              return `ROUND ${n}（${fmt(start)} 〜 ${fmt(end)}）`;
+            })()}
+          </div>
           <h1 className="font-display text-[34px] font-extrabold tracking-tight text-[#121A2A] sm:text-[42px]">{round.pairLabel}</h1>
-          <p className="mt-2 text-sm text-[#6B7285]">基準: {round.baseLabel} / 判定: {round.targetLabel}</p>
+          <p className="mt-2 text-sm text-[#6B7285]">
+            基準: {round.baseLabel}（{formatDateJa(round.baseDate)}） / 判定: {round.targetLabel}（{formatDateJa(round.targetDate)}）
+          </p>
         </div>
         <div className="flex flex-wrap gap-3">
           <div className="rounded-2xl border border-[#E7E9EE] bg-white px-4 py-3">
@@ -347,11 +360,14 @@ export default async function RoundPage({ params }: Props) {
           <div className="panel p-6">
             <h3 className="text-base font-extrabold text-[#182235]">このラウンドのルール</h3>
             <ul className="mt-3 space-y-2 text-sm leading-6 text-[#6B7285]">
-              <li>・予想対象: 翌営業日終値から2週間後の騰落率（%）</li>
-              <li>・締切後は編集不可</li>
-              <li>・自分の予想を出すと他ユーザーの予想が見られます</li>
+              <li>・予想対象: 今週の最終営業日終値（{formatDateJa(round.baseDate)}）から2週間後（{formatDateJa(round.targetDate)}）の騰落率（%）</li>
+              <li>・提出は1回のみ（修正不可）</li>
+              <li>・提出後に他の参加者の予想が見られます</li>
               <li>・実績はレーティングに反映されます</li>
             </ul>
+            <Link href="/rules" className="mt-4 inline-flex text-sm font-bold text-[#2E6B9E] hover:underline">
+              ルールをすべて見る →
+            </Link>
           </div>
         </div>
       </div>

@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: Props) {
     <main className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
       <div className="mx-auto max-w-lg">
         <div className="mb-6">
-          <div className="mb-2 text-xs font-extrabold tracking-[0.1em] text-[#5B7BA6]">JOIN FX ARENA</div>
+          <div className="mb-2 text-xs font-extrabold tracking-[0.1em] text-[#5B7BA6]">JOIN FX VANTAGE</div>
           <h1 className="text-3xl font-black tracking-tight text-[#121A2A]">ログイン / 参加する</h1>
           <p className="mt-3 text-sm leading-7 text-[#6B7285]">
             予想を提出してランキングに参加するにはアカウントが必要です。Bot対策のため、メールまたはSNSアカウントでのログインを基本にします。

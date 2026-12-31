@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Noto_Sans_JP, Manrope } from "next/font/google";
 import "./globals.css";
 import { Nav } from "@/components/Nav";
@@ -16,8 +17,11 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "FX Arena - その相場観、本当に当たってる？",
-  description: "2週間後の為替を予想して、実績を積み上げる。レーティングで信頼できるコンセンサスが見えるFX予想コミュニティ。",
+  title: "FX Vantage - その相場観、どこまで通用する？",
+  description: "FXの見通しを共有し、みんなの予想と自分の立ち位置が見えるコミュニティ。",
+  icons: {
+    icon: "/icon.svg",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -28,10 +32,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="flex-1">{children}</div>
         <footer className="border-t border-[#E7E9EE] bg-white/60">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-6 text-xs text-[#7A8699] sm:px-8">
-            <div>© FX Arena — 予想の実績を、みんなの武器に。</div>
+            <div>© FX Vantage</div>
             <div className="flex gap-4">
-              <span>ルール</span>
-              <span>レーティング</span>
+              <Link href="/rules" className="hover:text-[#344054]">ルール</Link>
               <span>利用規約</span>
             </div>
           </div>

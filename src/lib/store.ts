@@ -40,9 +40,36 @@ export function listSupportedPairs() {
   return pairs;
 }
 
+function fridayOfWeek(date: Date) {
+  const d = new Date(date);
+  const day = d.getDay(); // 0 Sun, 1 Mon ... 5 Fri, 6 Sat
+  const mondayBased = day === 0 ? 7 : day; // Mon=1..Sun=7
+  const diff = 5 - mondayBased; // to Friday
+  d.setDate(d.getDate() + diff);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function addDays(date: Date, days: number) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+function toDateIso(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function seed(): DB {
   const now = new Date();
   const deadlineIso = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 0).toISOString();
+  const base = fridayOfWeek(now);
+  const target = addDays(base, 14);
+  const baseDate = toDateIso(base);
+  const targetDate = toDateIso(target);
   const users: User[] = [];
 
   const pairs = listSupportedPairs();
@@ -50,8 +77,10 @@ function seed(): DB {
     id: `r-2026w-${p.symbol.toLowerCase()}`,
     pair: p.symbol,
     pairLabel: p.label,
-    baseLabel: "翌営業日終値",
-    targetLabel: "2週間後の終値",
+    baseLabel: "今週の最終営業日終値",
+    targetLabel: "2週間後の最終営業日終値",
+    baseDate,
+    targetDate,
     deadline: deadlineIso,
     status: "open" as const,
     basePrice: null,
@@ -63,7 +92,7 @@ function seed(): DB {
   return { users, rounds, predictions };
 }
 
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 function getDB(): DB {
   const g = globalThis as unknown as { __fxArenaDB?: DB; __fxArenaDBVersion?: number };
@@ -74,12 +103,16 @@ function getDB(): DB {
   // migration for dev hot reload: ensure all pairs exist
   const db = g.__fxArenaDB;
   const pairs = listSupportedPairs();
+  const now = new Date();
+  const base = fridayOfWeek(now);
+  const target = addDays(base, 14);
   for (const p of pairs) {
     const id = `r-2026w-${p.symbol.toLowerCase()}`;
     if (!db.rounds.find((r) => r.id === id)) {
       db.rounds.push({
-        id, pair: p.symbol, pairLabel: p.label, baseLabel: "翌営業日終値", targetLabel: "2週間後の終値",
-        deadline: new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate(), 23, 59, 0).toISOString(),
+        id, pair: p.symbol, pairLabel: p.label, baseLabel: "今週の最終営業日終値", targetLabel: "2週間後の最終営業日終値",
+        baseDate: toDateIso(base), targetDate: toDateIso(target),
+        deadline: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 0).toISOString(),
         status: "open", basePrice: null, targetPrice: null, actualRatePct: null,
       });
     }

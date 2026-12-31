@@ -17,6 +17,8 @@ export type Round = {
   pairLabel: string;
   baseLabel: string;
   targetLabel: string;
+  baseDate: string; // ISO date
+  targetDate: string; // ISO date
   deadline: string; // ISO
   status: RoundStatus;
   basePrice: number | null;

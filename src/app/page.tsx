@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getOpenRound, getRoundSummary, getPrediction, listSupportedPairs, listUsers, getRound } from "@/lib/store";
 import { getCurrentUser } from "@/lib/auth";
-import { formatPct } from "@/lib/logic";
+import { formatDateJa, formatMonthDay, formatPct } from "@/lib/logic";
 
 export default async function Home() {
   const round = getOpenRound();
@@ -24,10 +24,10 @@ export default async function Home() {
             </div>
             <h1 className="text-[42px] font-black leading-[1.15] tracking-[-0.03em] sm:text-[56px] lg:text-[64px]">
               <span className="block">その相場観、</span>
-              <span className="block text-[#7CFF9B]">本当に当たってる？</span>
+              <span className="block text-[#7CFF9B]">どこまで通用する？</span>
             </h1>
             <p className="mt-6 max-w-2xl text-[15px] leading-[1.95] text-[#AEBBCD] sm:text-[17px]">
-              一歩踏み出すと、みんなの見通しと自分の現在地が見えてくる。
+              一歩踏み出すと、実績に裏づけられた見通しが集まってくる。
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
@@ -64,7 +64,9 @@ export default async function Home() {
                 </div>
                 <div>
                   <div className="font-display text-[28px] font-extrabold tracking-tight">USD / JPY</div>
-                  <div className="mt-1 text-xs text-[#93A3B8]">翌営業日終値 → 2週間後</div>
+                  <div className="mt-1 text-xs text-[#93A3B8]">
+                    {round ? `${formatDateJa(round.baseDate)} → ${formatDateJa(round.targetDate)}` : "今週 → 2週間後"}
+                  </div>
                 </div>
               </div>
               <div className="inline-flex items-center gap-2 rounded-full border border-[rgba(242,200,106,0.22)] bg-[rgba(242,200,106,0.12)] px-3 py-2 text-xs font-bold text-[#F2D48A]">
@@ -74,58 +76,43 @@ export default async function Home() {
             </div>
 
             <div className="rounded-[18px] border border-white/8 bg-white/4 p-5">
-              <div className="mb-3 text-xs font-bold text-[#93A3B8]">レーティング加重コンセンサス</div>
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div className="font-display text-[52px] font-extrabold leading-none tracking-[-0.04em] text-[#7CFF9B]">
-                  {formatPct(summary?.weightedAvg ?? null)}
+              <div className="mb-4 text-xs font-bold text-[#93A3B8]">予想の先に広がる視界</div>
+              <div className="space-y-3">
+                <div className="flex items-start gap-3 rounded-xl bg-white/[0.04] p-3">
+                  <div className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[rgba(124,255,155,0.12)] text-[#7CFF9B]">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17l5-5 4 4 7-8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/><path d="M14 8h5v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-[#F3F6FA]">みんなの見通し</div>
+                    <div className="mt-1 text-xs leading-5 text-[#9AA8BC]">参加者の予想分布や全体の傾向を確認できます。</div>
+                  </div>
                 </div>
-                <div className="text-left sm:text-right">
-                  <div className="mb-1 text-xs text-[#93A3B8]">あなたの予想</div>
-                  {myPrediction ? (
-                    <div className="inline-flex items-center gap-2 rounded-lg bg-[rgba(124,255,155,0.1)] px-3 py-2 text-xs font-bold text-[#8CFFAA]">
-                      {formatPct(myPrediction.predictedRatePct)} 提出済み
-                    </div>
-                  ) : (
-                    <Link href={round ? `/rounds/${round.id}` : "/login"} className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white hover:bg-white/15">
-                      予想を入力する
-                    </Link>
-                  )}
+                <div className="flex items-start gap-3 rounded-xl bg-white/[0.04] p-3">
+                  <div className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[rgba(91,140,255,0.16)] text-[#8FB2FF]">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 7.5-7 9-4-1.5-7-4-7-9V6l7-3Z" stroke="currentColor" strokeWidth="1.8"/><path d="m9 12 2 2 4-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-[#F3F6FA]">実績つきの見通し</div>
+                    <div className="mt-1 text-xs leading-5 text-[#9AA8BC]">予想の実績が見えるので、見通しの質を見分けやすくなります。</div>
+                  </div>
                 </div>
-              </div>
-
-              {/* Spectrum */}
-              <div className="mt-6">
-                <div className="mb-2 flex justify-between text-[11px] font-semibold text-[#8FA0B5]">
-                  <span>弱気 -2.0%</span><span>0</span><span>強気 +2.0%</span>
-                </div>
-                <div className="relative h-2.5 rounded-full bg-gradient-to-r from-[#FF7A7A] via-[#6B7285] to-[#7CFF9B]">
-                  {summary?.weightedAvg != null && (
-                    <span className="absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-[3px] border-[#121B2E] bg-white shadow" style={{ left: `${Math.min(95, Math.max(5, ((summary.weightedAvg + 2) / 4) * 100))}%` }} />
-                  )}
-                  {myPrediction && (
-                    <span className="absolute top-1/2 h-[18px] w-[18px] -translate-y-1/2 rounded-full border-[3px] border-[#121B2E] bg-[#7CFF9B] shadow" style={{ left: `${Math.min(95, Math.max(5, ((myPrediction.predictedRatePct + 2) / 4) * 100))}%` }} />
-                  )}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-4 text-[11px] text-[#AAB6C8]">
-                  <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-white" />加重平均 {formatPct(summary?.weightedAvg ?? null)}</span>
-                  {myPrediction && <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-[#7CFF9B]" />あなた {formatPct(myPrediction.predictedRatePct)}</span>}
+                <div className="flex items-start gap-3 rounded-xl bg-white/[0.04] p-3">
+                  <div className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[rgba(242,200,106,0.14)] text-[#F2D48A]">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" strokeWidth="1.8"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-[#F3F6FA]">全体との比較</div>
+                    <div className="mt-1 text-xs leading-5 text-[#9AA8BC]">自分の予想が全体の中でどう位置づくか確認できます。</div>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-3">
-              <div className="rounded-[14px] border border-white/7 bg-white/4 p-4">
-                <div className="mb-2 text-[11px] font-bold text-[#93A3B8]">単純平均</div>
-                <div className="font-display text-2xl font-extrabold text-[#F3F6FA]">{formatPct(summary?.simpleAvg ?? null)}</div>
-              </div>
-              <div className="rounded-[14px] border border-white/7 bg-white/4 p-4">
-                <div className="mb-2 text-[11px] font-bold text-[#93A3B8]">上位20%平均</div>
-                <div className="font-display text-2xl font-extrabold text-[#F3F6FA]">{formatPct(summary?.top20Avg ?? null)}</div>
-              </div>
-              <div className="rounded-[14px] border border-white/7 bg-white/4 p-4">
-                <div className="mb-2 text-[11px] font-bold text-[#93A3B8]">参加者</div>
-                <div className="font-display text-2xl font-extrabold text-[#F3F6FA]">{summary?.count ?? 0}</div>
-              </div>
+            <div className="mt-4 flex items-center justify-between gap-4 rounded-[14px] border border-white/7 bg-white/4 px-4 py-3">
+              <div className="text-xs text-[#9AA8BC]">参加中 <span className="font-display font-bold text-[#F3F6FA]">{summary?.count ?? 0}</span> 人</div>
+              <Link href={round ? `/rounds/${round.id}` : "/login"} className="text-xs font-bold text-[#7CFF9B] hover:underline">
+                予想して見通しの全体像を見る →
+              </Link>
             </div>
           </div>
         </div>
@@ -136,9 +123,20 @@ export default async function Home() {
       <section id="round" className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="mb-2 text-xs font-extrabold tracking-[0.1em] text-[#5B7BA6]">THIS WEEK'S ROUND</div>
+            <div className="mb-2 text-xs font-extrabold tracking-[0.1em] text-[#5B7BA6]">
+              {round ? (() => {
+                const base = new Date(round.baseDate);
+                const day = base.getDay() === 0 ? 7 : base.getDay(); // Mon=1..Sun=7
+                const start = new Date(base); start.setDate(base.getDate() - (day - 1));
+                const end = new Date(start); end.setDate(start.getDate() + 6);
+                const yearStart = new Date(base.getFullYear(), 0, 1);
+                const n = Math.floor((base.getTime() - yearStart.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1;
+                const fmt = (x: Date) => `${x.getMonth() + 1}月${x.getDate()}日`;
+                return `ROUND ${n}（${fmt(start)} 〜 ${fmt(end)}）`;
+              })() : "ROUND"}
+            </div>
             <h2 className="text-[28px] font-black tracking-[-0.02em] text-[#121A2A] sm:text-[34px]">視界が広がる、もうひとつの判断材料。</h2>
-            <p className="mt-2 text-sm leading-7 text-[#6B7285]">参加者の見通しを手がかりに、自分の立ち位置を確かめられる。</p>
+            <p className="mt-2 text-sm leading-7 text-[#6B7285]">参加者の見通しを、実績とあわせて確かめられる。</p>
           </div>
           {round && (
             <Link href={`/rounds/${round.id}`} className="rounded-xl border border-[#D8E1EC] bg-white px-5 py-3 text-sm font-bold text-[#243247] hover:bg-[#F8FAFC]">
@@ -190,7 +188,9 @@ export default async function Home() {
                 </div>
                 <div>
                   <div className="font-display text-2xl font-extrabold tracking-tight text-[#13233D] sm:text-[28px]">USD / JPY</div>
-                  <div className="mt-1 text-xs text-[#7A8699]">基準: 翌営業日終値 / 判定: 2週間後の終値</div>
+                  <div className="mt-1 text-xs text-[#7A8699]">
+                    基準: {round ? formatDateJa(round.baseDate) : "-"} / 判定: {round ? formatDateJa(round.targetDate) : "-"}
+                  </div>
                 </div>
               </div>
               <div className="inline-flex items-center gap-2 rounded-full bg-[#F4F7FB] px-3 py-2 text-xs font-bold text-[#556274] ring-1 ring-[#E6EAEF]">

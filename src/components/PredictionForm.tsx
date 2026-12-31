@@ -48,7 +48,7 @@ export function PredictionForm({
               onClick={() => adjust(-0.1)}
               disabled={locked || pending}
               aria-label="0.1%減らす"
-              className="flex h-16 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#D5DCE7] bg-white text-2xl font-bold text-[#344054] hover:bg-[#F8FAFC] active:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-16 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#F2D6D6] bg-[#FFF7F7] text-2xl font-bold text-[#D45C5C] hover:bg-[#FDEEEE] active:bg-[#FBE3E3] disabled:cursor-not-allowed disabled:opacity-50"
             >
               −
             </button>
@@ -76,7 +76,7 @@ export function PredictionForm({
               onClick={() => adjust(0.1)}
               disabled={locked || pending}
               aria-label="0.1%増やす"
-              className="flex h-16 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#D5DCE7] bg-white text-2xl font-bold text-[#344054] hover:bg-[#F8FAFC] active:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-16 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#CFE8D8] bg-[#F3FBF6] text-2xl font-bold text-[#1E9A57] hover:bg-[#EAF7EF] active:bg-[#DFF1E7] disabled:cursor-not-allowed disabled:opacity-50"
             >
               +
             </button>

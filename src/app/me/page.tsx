@@ -55,7 +55,7 @@ export default async function MyPage() {
               </div>
               <div>
                 <div className="text-xl font-extrabold text-[#182235]">{user.name}</div>
-                <div className="mt-1 text-sm text-[#7A8699]">FX Arena 参加者</div>
+                <div className="mt-1 text-sm text-[#7A8699]">FX Vantage 参加者</div>
               </div>
             </div>
 
