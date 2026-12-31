@@ -69,6 +69,15 @@ create index if not exists idx_predictions_user on public.predictions(user_id);
 create index if not exists idx_rounds_status on public.rounds(status);
 create index if not exists idx_scores_user on public.prediction_scores(user_id);
 
+create table if not exists public.job_runs (
+  id bigserial primary key,
+  job_name text not null,
+  status text not null check (status in ('running','success','failed')),
+  detail jsonb,
+  started_at timestamptz not null default now(),
+  finished_at timestamptz
+);
+
 -- Seed instrument
 insert into public.instruments (symbol, name)
 values ('USDJPY', 'USD / JPY')

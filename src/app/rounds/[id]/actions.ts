@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { getRound, upsertPrediction } from "@/lib/store";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export type SubmitState = { ok: boolean; message: string };
 
@@ -10,6 +12,13 @@ export async function submitPredictionAction(_prev: SubmitState, formData: FormD
   const user = await getCurrentUser();
   if (!user) {
     return { ok: false, message: "ログインが必要です。" };
+  }
+
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rl = checkRateLimit(`predict:${user.id}:${ip}`, 20, 10 * 60 * 1000);
+  if (!rl.ok) {
+    return { ok: false, message: "送信回数が多すぎます。少し時間をおいて再度お試しください。" };
   }
 
   const roundId = String(formData.get("roundId") || "");

@@ -4,8 +4,17 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { clearCurrentUser, loginAsName } from "@/lib/auth";
 import { createSupabaseServerClient, hasSupabase } from "@/lib/supabase/server";
+import { checkRateLimit } from "@/lib/rateLimit";
+
+async function limitAuthAction(bucket: string) {
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rl = checkRateLimit(`${bucket}:${ip}`, 15, 10 * 60 * 1000);
+  if (!rl.ok) redirect("/login?error=rate_limited");
+}
 
 export async function loginAction(formData: FormData) {
+  await limitAuthAction("demo-login");
   const name = String(formData.get("name") || "").trim();
   const next = String(formData.get("next") || "/");
   if (!name) return;
@@ -15,6 +24,7 @@ export async function loginAction(formData: FormData) {
 }
 
 export async function emailLoginAction(formData: FormData) {
+  await limitAuthAction("email-login");
   if (!hasSupabase()) {
     redirect("/login?error=supabase_not_configured");
   }
@@ -35,6 +45,7 @@ export async function emailLoginAction(formData: FormData) {
 }
 
 export async function oauthLoginAction(formData: FormData) {
+  await limitAuthAction("oauth-login");
   if (!hasSupabase()) {
     redirect("/login?error=supabase_not_configured");
   }

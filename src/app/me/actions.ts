@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { getRoundByPair, upsertPrediction } from "@/lib/store";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export type CsvImportResult = {
   ok: boolean;
@@ -15,6 +17,11 @@ export type CsvImportResult = {
 export async function importPredictionsCsvAction(_prev: CsvImportResult, formData: FormData): Promise<CsvImportResult> {
   const user = await getCurrentUser();
   if (!user) return { ok: false, message: "ログインが必要です。", imported: 0, skipped: 0, errors: [] };
+
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rl = checkRateLimit(`csv:${user.id}:${ip}`, 5, 10 * 60 * 1000);
+  if (!rl.ok) return { ok: false, message: "試行回数が多すぎます。時間をおいて再度お試しください。", imported: 0, skipped: 0, errors: [] };
 
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
