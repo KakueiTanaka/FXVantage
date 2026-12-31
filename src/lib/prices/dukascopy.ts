@@ -1,73 +1,67 @@
 /**
- * Price fetcher (server-side only).
+ * FX price fetcher (server-side only).
  *
- * 目的: ラウンド確定用の終値(close)を取得する。
+ * 既定: Frankfurter (ECB参照レート) を使用。
+ * - 公開・商用利用可（Frankfurter側）。ただし元データ提供元(ECB等)の条件に従う。
+ * - 参照レートであり、取引所の売買終値ではない。
+ * - ECBレートはEUR基準のため、クロスレートは算出値（算出である旨を明示）。
  *
- * 方針:
- * - データソースの利用規約に従うこと（公開無断スクレイピング前提にしない）
- * - 既定では外部公開エンドポイントへ自動アクセスしない
- * - 本番は PRICE_DATA_URL で許諾済み/契約済みデータソース（または自前API）を指定する
- * - APIキーはコードに書かず環境変数から読む
+ * 上書き: PRICE_DATA_URL が設定されている場合はそちらを優先（自前/契約済みプロバイダ）。
  */
 
-const DUKASCOPY_PAIR_MAP: Record<string, string> = {
-  EURUSD: "EUR/USD",
-  GBPUSD: "GBP/USD",
-  AUDUSD: "AUD/USD",
-  USDJPY: "USD/JPY",
-  USDCHF: "USD/CHF",
-  USDCAD: "USD/CAD",
-  USDMXN: "USD/MXN",
-  EURJPY: "EUR/JPY",
-  GBPJPY: "GBP/JPY",
-  AUDJPY: "AUD/JPY",
-  CHFJPY: "CHF/JPY",
-  CADJPY: "CAD/JPY",
-  EURGBP: "EUR/GBP",
-  EURAUD: "EUR/AUD",
-  EURCHF: "EUR/CHF",
-  EURCAD: "EUR/CAD",
-  GBPAUD: "GBP/AUD",
-  GBPCHF: "GBP/CHF",
-  GBPCAD: "GBP/CAD",
-  AUDCAD: "AUD/CAD",
-  AUDCHF: "AUD/CHF",
-  CADCHF: "CAD/CHF",
-  EURMXN: "EUR/MXN",
-  GBPMXN: "GBP/MXN",
-  AUDMXN: "AUD/MXN",
-  CADMXN: "CAD/MXN",
-  CHFMXN: "CHF/MXN",
-};
+const SUPPORTED = ["USD", "JPY", "CHF", "EUR", "GBP", "CAD", "MXN", "AUD"] as const;
+type Cur = (typeof SUPPORTED)[number];
 
 export type PricePoint = {
   pair: string; // e.g. USDJPY
-  time: string; // ISO
+  time: string; // ISO date/time
   close: number;
-  source: "dukascopy" | "custom";
+  source: "frankfurter-ecb" | "custom";
 };
 
-function toDukascopyInstrument(pair: string) {
-  const key = pair.replace("/", "").toUpperCase();
-  return DUKASCOPY_PAIR_MAP[key] ?? `${key.slice(0, 3)}/${key.slice(3, 6)}`;
+function normalizePair(pair: string) {
+  return pair.replace("/", "").toUpperCase();
 }
 
-/**
- * 終値(close)を取得する。
- * - 推奨: PRICE_DATA_URL（自前/契約済みプロバイダ）を使用
- * - オプトイン: PRICE_PROVIDER=dukascopy_public を明示した場合のみDukascopy公開endpointを試す
- *   （利用前にDukascopyの利用条件・許諾を確認すること）
- */
-export async function fetchDukascopyDailyClose(pair: string, asOf: Date): Promise<PricePoint | null> {
-  const instrument = toDukascopyInstrument(pair);
-  const end = asOf.getTime();
-  const start = end - 14 * 24 * 60 * 60 * 1000;
+function toIsoDate(d: Date) {
+  return d.toISOString().slice(0, 10);
+}
 
-  // 1) 推奨: 自前/契約済みデータソース
-  const base = process.env.PRICE_DATA_URL || process.env.DUKASCOPY_DATA_URL;
-  const apiKey = process.env.PRICE_DATA_API_KEY || process.env.DUKASCOPY_API_KEY;
-  if (base) {
-    const url = `${base}?pair=${encodeURIComponent(pair)}&asOf=${encodeURIComponent(asOf.toISOString())}`;
+async function fetchFrankfurterEurRates(asOf: Date): Promise<{ date: string; rates: Record<string, number> } | null> {
+  const date = toIsoDate(asOf);
+  const symbols = SUPPORTED.filter((c) => c !== "EUR").join(",");
+  const url = `https://api.frankfurter.dev/v1/${date}?base=EUR&symbols=${encodeURIComponent(symbols)}`;
+  try {
+    const res = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { date?: string; rates?: Record<string, number> };
+    if (!json?.rates || !json.date) return null;
+    return { date: json.date, rates: json.rates };
+  } catch {
+    return null;
+  }
+}
+
+function computeCross(pair: string, eurRates: Record<string, number>): number | null {
+  const p = normalizePair(pair);
+  const base = p.slice(0, 3) as Cur;
+  const quote = p.slice(3, 6) as Cur;
+  if (!SUPPORTED.includes(base) || !SUPPORTED.includes(quote)) return null;
+  const eurToBase = base === "EUR" ? 1 : eurRates[base];
+  const eurToQuote = quote === "EUR" ? 1 : eurRates[quote];
+  if (!Number.isFinite(eurToBase) || !Number.isFinite(eurToQuote) || eurToBase === 0) return null;
+  // 1 base = (EUR/quote) / (EUR/base) quote
+  return eurToQuote / eurToBase;
+}
+
+export async function fetchDailyClose(pair: string, asOf: Date): Promise<PricePoint | null> {
+  const normalized = normalizePair(pair);
+
+  // 1) 任意のカスタム/契約済みデータソース（あれば優先）
+  const baseUrl = process.env.PRICE_DATA_URL;
+  const apiKey = process.env.PRICE_DATA_API_KEY;
+  if (baseUrl) {
+    const url = `${baseUrl}?pair=${encodeURIComponent(normalized)}&asOf=${encodeURIComponent(asOf.toISOString())}`;
     const res = await fetch(url, {
       headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
       cache: "no-store",
@@ -75,51 +69,24 @@ export async function fetchDukascopyDailyClose(pair: string, asOf: Date): Promis
     if (!res.ok) return null;
     const json = (await res.json()) as { close?: number; time?: string };
     if (typeof json.close !== "number") return null;
-    return {
-      pair: pair.replace("/", "").toUpperCase(),
-      time: json.time ?? asOf.toISOString(),
-      close: json.close,
-      source: "custom",
-    };
+    return { pair: normalized, time: json.time ?? asOf.toISOString(), close: json.close, source: "custom" };
   }
 
-  // 2) 明示オプトイン時のみ（規約確認・許諾前提）
-  if (process.env.PRICE_PROVIDER !== "dukascopy_public") {
-    return null;
-  }
-
-  const url =
-    `https://freeserv.dukascopy.com/2.0/index.php?path=chart/json3` +
-    `&instrument=${encodeURIComponent(instrument)}` +
-    `&offer_side=B&period=D1&time_direction=0&points=10&end=${end}&start=${start}`;
-
-  try {
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent": "fx-vantage/0.1 (settlement-job; explicit-opt-in)",
-        Accept: "application/json,text/plain,*/*",
-      },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    const text = await res.text();
-    const data = JSON.parse(text) as unknown;
-    if (!Array.isArray(data) || data.length === 0) return null;
-    const last = data[data.length - 1] as unknown;
-    if (!Array.isArray(last) || last.length < 3) return null;
-    const ts = Number(last[0]);
-    const close = Number(last[2]); // [ts, open, close, low, high, ...]
-    if (!Number.isFinite(ts) || !Number.isFinite(close)) return null;
-    return {
-      pair: pair.replace("/", "").toUpperCase(),
-      time: new Date(ts).toISOString(),
-      close,
-      source: "dukascopy",
-    };
-  } catch {
-    return null;
-  }
+  // 2) 既定: Frankfurter (ECB参照レート)
+  const fx = await fetchFrankfurterEurRates(asOf);
+  if (!fx) return null;
+  const close = computeCross(normalized, fx.rates);
+  if (close == null || !Number.isFinite(close)) return null;
+  return {
+    pair: normalized,
+    time: `${fx.date}T00:00:00Z`,
+    close,
+    source: "frankfurter-ecb",
+  };
 }
+
+// backward-compatible alias
+export const fetchDukascopyDailyClose = fetchDailyClose;
 
 export function calcRatePct(basePrice: number, targetPrice: number) {
   return ((targetPrice / basePrice) - 1) * 100;

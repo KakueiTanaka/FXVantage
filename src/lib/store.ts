@@ -72,8 +72,8 @@ function buildWeeklyRounds(): Round[] {
     id: `r-2026w-${p.symbol.toLowerCase()}`,
     pair: p.symbol,
     pairLabel: p.label,
-    baseLabel: "莉企ｱ縺ｮ譛邨ょ霧讌ｭ譌･邨ょ､",
-    targetLabel: "2騾ｱ髢灘ｾ後・譛邨ょ霧讌ｭ譌･邨ょ､",
+    baseLabel: "今週の最終営業日参照レート",
+    targetLabel: "2週間後の最終営業日参照レート",
     baseDate,
     targetDate,
     deadline: deadlineIso,
@@ -156,27 +156,6 @@ function mergeRoundResult(round: Round, result?: RoundResultRow): Round {
     actualRatePct: actual,
     status: actual == null ? round.status : "settled",
   };
-}
-
-async function ensureRoundsInDb() {
-  if (!hasSupabaseAdmin()) return;
-  const supabase = getSupabaseAdmin();
-  // Ensure instrument exists
-  const { data: inst } = await supabase.from("instruments").select("id").eq("symbol", "USDJPY").maybeSingle();
-  let instrumentId = inst?.id;
-  if (!instrumentId) {
-    const { data: inserted } = await supabase.from("instruments").insert({ symbol: "USDJPY", name: "USD / JPY" }).select("id").single();
-    instrumentId = inserted?.id;
-  }
-  // We'll store rounds in-memory for week/pair selection and sync on demand.
-  // For MVP persistence we use a simple "app_rounds" table fallback? No - schema exists.
-  // Instead, create rounds rows if missing for current week.
-  const rounds = buildWeeklyRounds();
-  for (const r of rounds) {
-    // upsert by unique natural key (instrument + base_date + target_date) not present; use id as text in a separate approach is hard.
-    // For simplicity, use local rounds as source of truth for open rounds and persist predictions by round_key.
-  }
-  return rounds;
 }
 
 // ---------- ROUNDS (local definition, week-based) ----------
@@ -265,7 +244,6 @@ export async function ensureProfile(userId: string, name: string): Promise<User>
       id: userId, name: name.trim(), rating: 1500, participationCount: 0, avgAbsError: null, directionHitRate: null, streak: 0, isDeveloper: isDeveloperName(name),
     };
   }
-  // local fallback
   const db = getDB();
   const existing = db.users.find((u) => u.id === userId) ?? db.users.find((u) => u.name.toLowerCase() === name.trim().toLowerCase());
   if (existing) return existing;
@@ -275,7 +253,6 @@ export async function ensureProfile(userId: string, name: string): Promise<User>
 }
 
 export async function createDemoUser(name: string): Promise<User> {
-  // demo/local only
   const db = getDB();
   const existing = db.users.find((u) => u.name.toLowerCase() === name.trim().toLowerCase());
   if (existing) {
@@ -356,14 +333,12 @@ export async function upsertPrediction(roundId: string, userId: string, predicte
       .select("id, round_key, round_id, user_id, predicted_rate_pct, submitted_at, updated_at")
       .single();
     if (!error && data) {
-      // bump participation (best-effort)
       const user = await getUser(userId);
       if (user) {
         await supabase.from("profiles").update({ participation_count: (user.participationCount ?? 0) + 1 }).eq("id", userId);
       }
       return { prediction: rowToPrediction({ ...data, round_id: roundId }), created: true };
     }
-    // if unique conflict, treat as not created
     const again = await getPrediction(roundId, userId);
     if (again) return { prediction: again, created: false };
   }
@@ -403,6 +378,7 @@ export async function saveRoundResult(input: {
   baseClose: number;
   targetClose: number;
   actualRatePct: number;
+  source?: string;
 }) {
   if (hasSupabaseAdmin()) {
     const supabase = getSupabaseAdmin();
@@ -415,7 +391,7 @@ export async function saveRoundResult(input: {
       target_close: input.targetClose,
       actual_rate_pct: input.actualRatePct,
       settled_at: new Date().toISOString(),
-      source: "dukascopy",
+      source: input.source ?? "frankfurter-ecb",
     }, { onConflict: "round_key" });
     return;
   }
@@ -458,7 +434,6 @@ export async function recomputeUserStats(userId: string) {
   if (settledCount === 0) return;
   const avgAbsError = absErrSum / settledCount;
   const directionHitRate = dirHits / settledCount;
-  // simple rating: 1500 baseline minus avg error penalty plus direction bonus
   const rating = Math.round(1500 + (directionHitRate - 0.5) * 400 - Math.min(avgAbsError, 5) * 40);
   await supabase.from("profiles").update({
     avg_abs_error: avgAbsError,
@@ -466,4 +441,3 @@ export async function recomputeUserStats(userId: string) {
     rating,
   }).eq("id", userId);
 }
-

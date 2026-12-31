@@ -352,7 +352,8 @@ export default async function RoundPage({ params }: Props) {
           <div className="panel p-6">
             <h3 className="text-base font-extrabold text-[#182235]">このラウンドのルール</h3>
             <ul className="mt-3 space-y-2 text-sm leading-6 text-[#6B7285]">
-              <li>・予想対象: 今週の最終営業日終値（{formatDateJa(round.baseDate)}）から2週間後（{formatDateJa(round.targetDate)}）の騰落率（%）</li>
+              <li>・予想対象: 今週の最終営業日参照レート（{formatDateJa(round.baseDate)}）から2週間後（{formatDateJa(round.targetDate)}）の騰落率（%）</li>
+              <li>・判定レート: ECB参照レート（Frankfurter経由、クロスレートは算出）</li>
               <li>・提出は1回のみ（修正不可）</li>
               <li>・提出後に他の参加者の予想が見られます</li>
               <li>・実績はレーティングに反映されます</li>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fetchDukascopyDailyClose, calcRatePct } from "@/lib/prices/dukascopy";
+import { fetchDailyClose, calcRatePct } from "@/lib/prices/dukascopy";
 
 /**
  * 価格取得ジョブ（Cron用）
@@ -25,8 +25,8 @@ export async function GET(request: Request) {
   const targetDate = target ? new Date(target) : new Date();
 
   const [basePrice, targetPrice] = await Promise.all([
-    fetchDukascopyDailyClose(pair, baseDate),
-    fetchDukascopyDailyClose(pair, targetDate),
+    fetchDailyClose(pair, baseDate),
+    fetchDailyClose(pair, targetDate),
   ]);
 
   if (!basePrice || !targetPrice) {

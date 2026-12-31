@@ -14,7 +14,8 @@ export default function RulesPage() {
           <h2 className="text-base font-extrabold text-[#182235]">1. 予想対象</h2>
           <ul className="mt-3 space-y-2 text-sm leading-7 text-[#556274]">
             <li>・対象はFX通貨ペアです（週次ラウンド）。</li>
-            <li>・予想するのは「今週の最終営業日終値」から「2週間後の最終営業日終値」までの騰落率（%）です。</li>
+            <li>・予想するのは「今週の最終営業日参照レート」から「2週間後の最終営業日参照レート」までの騰落率（%）です。</li>
+            <li>・判定に使うレートは ECB参照レート（Frankfurter経由）を基準とし、EUR基準レートから算出したクロスレートを含みます（取引所の売買終値ではありません）。</li>
             <li>・各ラウンドには期間（例: 4/6〜4/12）と基準日/判定日が表示されます。</li>
           </ul>
         </section>

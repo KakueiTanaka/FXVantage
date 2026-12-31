@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fetchDukascopyDailyClose, calcRatePct } from "@/lib/prices/dukascopy";
+import { fetchDailyClose, calcRatePct } from "@/lib/prices/dukascopy";
 import { listRounds, listPredictions, recordJobRun, recomputeUserStats, saveRoundResult } from "@/lib/store";
 
 export async function GET(request: Request) {
@@ -30,8 +30,8 @@ export async function GET(request: Request) {
       const baseDate = new Date(`${r.baseDate}T00:00:00Z`);
       const targetDate = new Date(`${r.targetDate}T00:00:00Z`);
       const [basePrice, targetPrice] = await Promise.all([
-        fetchDukascopyDailyClose(r.pair, baseDate),
-        fetchDukascopyDailyClose(r.pair, targetDate),
+        fetchDailyClose(r.pair, baseDate),
+        fetchDailyClose(r.pair, targetDate),
       ]);
       if (!basePrice || !targetPrice) {
         failed.push({ roundKey: r.id, pair: r.pair, reason: "price_fetch_failed" });
@@ -46,6 +46,7 @@ export async function GET(request: Request) {
         baseClose: basePrice.close,
         targetClose: targetPrice.close,
         actualRatePct,
+        source: basePrice.source,
       });
 
       // recompute stats for participants (best-effort)
