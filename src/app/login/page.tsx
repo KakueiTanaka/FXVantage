@@ -85,7 +85,7 @@ export default async function LoginPage({ searchParams }: Props) {
               <button
                 type="submit"
                 disabled={!supabaseConfigured}
-                className="h-12 w-full rounded-xl bg-[#121A2A] px-5 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-12 w-full rounded-xl bg-[#121A2A] px-5 text-sm font-extrabold text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
                 メールでログインリンクを受け取る
               </button>
@@ -114,7 +114,7 @@ export default async function LoginPage({ searchParams }: Props) {
                   <button
                     type="submit"
                     disabled={!supabaseConfigured}
-                    className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-[#D5DCE7] bg-white px-5 text-sm font-bold text-[#344054] hover:bg-[#F8FAFC] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-[#D5DCE7] bg-white px-5 text-sm font-bold text-[#344054] hover:bg-[#F8FAFC] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ProviderIcon id={p.id} />
                     <span>{p.name} で続ける</span>
@@ -160,9 +160,7 @@ export default async function LoginPage({ searchParams }: Props) {
           )}
         </div>
 
-        <div className="mt-5 rounded-2xl bg-[#F7F9FB] p-4 text-xs leading-6 text-[#6B7285] ring-1 ring-[#EAEDEF]">
-          <span className="font-bold text-[#344054]">Bot/多重登録対策:</span> 本番ではメール/SNSログインを使用します。電話番号（SMS）認証は必要になった段階で追加可能です。
-        </div>
+
       </div>
     </main>
   );
