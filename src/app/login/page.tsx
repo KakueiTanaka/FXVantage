@@ -88,9 +88,11 @@ export default async function LoginPage({ searchParams }: Props) {
                 </form>
               ))}
             </div>
-            <p className="mt-3 text-[11px] leading-5 text-[#7A8699]">
-              ※ SNSログインはSupabase Authのプロバイダ設定後に有効になります。
-            </p>
+            {!supabaseConfigured && (
+              <p className="mt-3 text-[11px] leading-5 text-[#7A8699]">
+                ※ SNSログインはSupabase設定とプロバイダ設定後に利用できます。
+              </p>
+            )}
           </div>
 
           {!supabaseConfigured && (
