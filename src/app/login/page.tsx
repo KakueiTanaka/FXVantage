@@ -17,7 +17,7 @@ export default async function LoginPage({ searchParams }: Props) {
       <div className="mx-auto max-w-lg">
         <div className="mb-6">
           <div className="mb-2 text-xs font-extrabold tracking-[0.1em] text-[#5B7BA6]">JOIN FX VANTAGE</div>
-          <h1 className="text-3xl font-black tracking-tight text-[#121A2A]">ログイン / 参加する</h1>
+          <h1 className="text-3xl font-black tracking-tight text-[#121A2A]">ログイン</h1>
           <p className="mt-3 text-sm leading-7 text-[#6B7285]">
             予想の提出にはログインが必要です。
           </p>
