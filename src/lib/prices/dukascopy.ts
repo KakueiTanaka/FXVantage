@@ -42,7 +42,7 @@ async function fetchFrankfurterEurRates(asOf: Date): Promise<{ date: string; rat
   }
 }
 
-function computeCross(pair: string, eurRates: Record<string, number>): number | null {
+export function computeCross(pair: string, eurRates: Record<string, number>): number | null {
   const p = normalizePair(pair);
   const base = p.slice(0, 3) as Cur;
   const quote = p.slice(3, 6) as Cur;
