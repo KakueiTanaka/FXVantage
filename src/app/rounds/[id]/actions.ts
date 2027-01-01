@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { getRound, upsertPrediction } from "@/lib/store";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { parsePredictionRate } from "@/lib/validation";
 
 export type SubmitState = { ok: boolean; message: string };
 
@@ -22,18 +23,16 @@ export async function submitPredictionAction(_prev: SubmitState, formData: FormD
   }
 
   const roundId = String(formData.get("roundId") || "");
-  const raw = String(formData.get("predictedRatePct") || "").replace("%", "").trim();
-  const value = Number(raw);
+  const raw = String(formData.get("predictedRatePct") || "");
+  const parsed = parsePredictionRate(raw);
+  if (!parsed.ok) return { ok: false, message: parsed.message };
 
   if (!roundId) return { ok: false, message: "ラウンドが見つかりません。" };
   const round = await getRound(roundId);
   if (!round) return { ok: false, message: "ラウンドが見つかりません。" };
   if (round.status !== "open") return { ok: false, message: "このラウンドは締切済みです。" };
-  if (!Number.isFinite(value)) return { ok: false, message: "数値を入力してください。" };
-  if (value < -20 || value > 20) return { ok: false, message: "予想は -20.00% 〜 +20.00% の範囲で入力してください。" };
 
-  const rounded = Math.round(value * 100) / 100;
-  const result = await upsertPrediction(roundId, user.id, rounded);
+  const result = await upsertPrediction(roundId, user.id, parsed.value);
   if (!result.created) {
     return { ok: false, message: "このペアは提出済みのため修正できません（提出後の変更は不可です）。" };
   }

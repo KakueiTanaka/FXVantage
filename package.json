@@ -7,7 +7,7 @@
                     "build":  "next build",
                     "start":  "next start",
                     "lint":  "eslint",
-                    "test":  "node --experimental-transform-types --test src/lib/logic.test.ts src/lib/pairs.test.ts src/lib/prices/prices.test.ts"
+                    "test":  "node --experimental-transform-types --test src/lib/logic.test.ts src/lib/pairs.test.ts src/lib/prices/prices.test.ts src/lib/rateLimit.test.ts src/lib/validation.test.ts"
                 },
     "dependencies":  {
                          "@supabase/ssr":  "^0.12.7",
