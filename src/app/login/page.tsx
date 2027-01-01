@@ -1,4 +1,12 @@
+import type { Metadata } from "next";
 import { emailLoginAction, loginAction, oauthLoginAction } from "./actions";
+
+export const metadata: Metadata = {
+  title: "ログイン",
+  description: "FX VantageにログインしてFX予想に参加できます。",
+  alternates: { canonical: "/login" },
+  robots: { index: false, follow: true },
+};
 
 type Props = { searchParams: Promise<{ next?: string; sent?: string; email?: string; error?: string }> };
 

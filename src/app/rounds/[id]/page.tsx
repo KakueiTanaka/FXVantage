@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
@@ -7,6 +8,21 @@ import { PredictionForm } from "@/components/PredictionForm";
 import { PairHistoryChart } from "@/components/PairHistoryChart";
 
 type Props = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const round = await getRound(id);
+  if (!round) return { title: "ラウンド" };
+  const title = `${round.pairLabel} 予想ラウンド`;
+  const description = `${round.pairLabel}の2週間後騰落率を予想するラウンド。みんなの予想や集計、ランキングを確認できます。`;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/rounds/${round.id}` },
+    openGraph: { title: `${title} | FX Vantage`, description, url: `/rounds/${round.id}` },
+    twitter: { card: "summary", title: `${title} | FX Vantage`, description },
+  };
+}
 
 function fmtDeadline(iso: string) {
   const d = new Date(iso);

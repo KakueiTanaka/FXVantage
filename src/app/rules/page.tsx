@@ -1,3 +1,11 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "ルール",
+  description: "FX Vantageの予想ルール、判定方法、レーティング、禁止事項を確認できます。",
+  alternates: { canonical: "/rules" },
+};
+
 export default function RulesPage() {
   return (
     <main className="mx-auto max-w-4xl px-5 py-10 sm:px-8">

@@ -1,4 +1,12 @@
+import type { Metadata } from "next";
+import { createClient } from "@supabase/supabase-js";
 import { listUsers } from "@/lib/store";
+
+export const metadata: Metadata = {
+  title: "?????",
+  description: "FX Vantage?????????????????????????????????",
+  alternates: { canonical: "/rankings" },
+};
 import { getSupabaseAdmin, hasSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";

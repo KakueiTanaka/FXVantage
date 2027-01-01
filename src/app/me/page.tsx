@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+
+export const metadata: Metadata = {
+  title: "マイページ",
+  robots: { index: false, follow: false },
+};
 import { getRound, listPredictionsByUser } from "@/lib/store";
 import { formatPct } from "@/lib/logic";
 import { BulkCsvImport } from "@/components/BulkCsvImport";
